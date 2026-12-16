@@ -7,10 +7,12 @@
   /* Reading progress + process line fill */
   function initScroll() {
     var bar = $('.progress'), steps = $('#steps'), items = $$('.step'), ticking = false;
+    // browsers with scroll-driven animations draw the reading bar in CSS alone
+    var cssBar = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
     function update() {
       ticking = false;
       var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
-      if (bar) bar.style.setProperty('--p', max > 0 ? (h.scrollTop / max).toFixed(4) : 0);
+      if (bar && !cssBar) bar.style.setProperty('--p', max > 0 ? (h.scrollTop / max).toFixed(4) : 0);
       if (steps && !reduce) {
         var r = steps.getBoundingClientRect(), vh = window.innerHeight;
         var f = Math.max(0, Math.min(1, (vh * 0.65 - r.top) / r.height));
@@ -39,7 +41,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); } });
     document.addEventListener('click', function (e) { if (isOpen() && !e.target.closest('.nav-bar')) setOpen(false); });
     // growing the window past the menu breakpoint must not leave a stale "open" state behind
-    var wide = window.matchMedia('(min-width: 921px)');
+    var wide = window.matchMedia('(min-width: 1101px)');
     var onWide = function () { if (wide.matches) setOpen(false); };
     if (wide.addEventListener) wide.addEventListener('change', onWide); else wide.addListener(onWide);
     if (!('IntersectionObserver' in window)) return;
@@ -88,6 +90,20 @@
     });
   }
 
+  /* Arrow-key movement shared by every tab list on the page */
+  function tabKeys(tabs, select) {
+    tabs.forEach(function (t, i) {
+      t.addEventListener('keydown', function (e) {
+        var n = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = tabs[(i + 1) % tabs.length];
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (e.key === 'Home') n = tabs[0];
+        else if (e.key === 'End') n = tabs[tabs.length - 1];
+        if (n) { e.preventDefault(); select(n, true); }
+      });
+    });
+  }
+
   /* SAP flows: tabs, a walk along the document chain, click to pin a document */
   function initFlows() {
     var tabs = $$('#flows [role="tab"]');
@@ -119,17 +135,8 @@
       $$('.doc').forEach(function (d) { d.setAttribute('aria-pressed', 'false'); d.classList.remove('on'); });
       walk();
     }
-    tabs.forEach(function (t, i) {
-      t.addEventListener('click', function () { select(t); });
-      t.addEventListener('keydown', function (e) {
-        var n = null;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = tabs[(i + 1) % tabs.length];
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = tabs[(i - 1 + tabs.length) % tabs.length];
-        else if (e.key === 'Home') n = tabs[0];
-        else if (e.key === 'End') n = tabs[tabs.length - 1];
-        if (n) { e.preventDefault(); select(n, true); }
-      });
-    });
+    tabs.forEach(function (t) { t.addEventListener('click', function () { select(t); }); });
+    tabKeys(tabs, select);
     $$('.doc').forEach(function (d) {
       d.addEventListener('click', function () {
         var was = d.getAttribute('aria-pressed') === 'true';
@@ -146,6 +153,81 @@
         if (en[0].isIntersecting) walk(); else clearInterval(timer);
       }).observe($('#flows'));
     }
+  }
+
+  /* Ask me like a client: one request at a time */
+  function initAsks() {
+    var tabs = $$('#asks [role="tab"]');
+    if (!tabs.length) return;
+    function select(tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab, panel = document.getElementById(t.getAttribute('aria-controls'));
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        panel.hidden = !on;
+        if (on && !reduce) { panel.classList.remove('enter'); void panel.offsetWidth; panel.classList.add('enter'); }
+      });
+      if (focus) { tab.focus(); tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { select(t); }); });
+    tabKeys(tabs, select);
+    // start on the first request, without the entrance animation
+    tabs.forEach(function (t, i) {
+      t.setAttribute('aria-selected', String(i === 0));
+      t.tabIndex = i === 0 ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = i !== 0;
+    });
+  }
+
+  /* Whiteboard or chalkboard. The choice is remembered; the switch wipes across from the button */
+  function initTheme() {
+    var btn = $('#theme-btn'), root = document.documentElement, meta = $('meta[name="theme-color"]');
+    if (!btn) return;
+    function paint() {
+      var chalk = root.getAttribute('data-theme') === 'chalk';
+      btn.setAttribute('aria-pressed', String(chalk));
+      btn.title = chalk ? 'Switch to the whiteboard' : 'Switch to the chalkboard';
+      if (meta) meta.setAttribute('content', chalk ? '#1C3631' : '#F3F6F5');
+    }
+    function apply(chalk) {
+      if (chalk) root.setAttribute('data-theme', 'chalk'); else root.removeAttribute('data-theme');
+      try { localStorage.setItem('theme', chalk ? 'chalk' : 'white'); } catch (e) {}
+      paint();
+    }
+    btn.addEventListener('click', function () {
+      var chalk = root.getAttribute('data-theme') !== 'chalk';
+      if (!document.startViewTransition || reduce) { apply(chalk); return; }
+      var r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      var vt = document.startViewTransition(function () { apply(chalk); });
+      vt.ready.then(function () {
+        root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + end + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 700, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::view-transition-new(root)' });
+      }).catch(function () {});
+    });
+    paint();
+  }
+
+  /* 1-minute summary. Buttons use invoker commands (command/commandfor), so supporting
+     browsers open the dialog with no script at all; this fills the gap everywhere else */
+  function initSummary() {
+    var dlg = $('#summary');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var native = 'command' in HTMLButtonElement.prototype;
+    if (!native) {
+      $$('[data-open="summary"]').forEach(function (b) { b.addEventListener('click', function () { dlg.showModal(); }); });
+      $$('[data-close="summary"]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
+    }
+    // closedby="any" lets supporting browsers close on a backdrop click; do it by hand elsewhere
+    if (!('closedBy' in dlg)) {
+      dlg.addEventListener('click', function (e) {
+        if (e.target !== dlg) return;
+        var r = dlg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+      });
+    }
+    var pr = $('[data-print]', dlg);
+    if (pr) pr.addEventListener('click', function () { window.print(); });
   }
 
   /* Copy email */
@@ -179,5 +261,5 @@
   }
 
   var y = $('#year'); if (y) y.textContent = String(new Date().getFullYear());
-  initScroll(); initNav(); initReveal(); initFlows(); initCopy(); initMarquee();
+  initScroll(); initNav(); initReveal(); initFlows(); initAsks(); initTheme(); initSummary(); initCopy(); initMarquee();
 })();
