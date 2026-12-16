@@ -32,10 +32,16 @@
       btn.setAttribute('aria-label', v ? 'Close menu' : 'Open menu');
       list.classList.toggle('open', v);
     }
-    btn.addEventListener('click', function () { setOpen(btn.getAttribute('aria-expanded') !== 'true'); });
+    function isOpen() { return btn.getAttribute('aria-expanded') === 'true'; }
+    btn.addEventListener('click', function () { setOpen(!isOpen()); });
     list.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
-    document.addEventListener('click', function (e) { if (!e.target.closest('.nav-bar')) setOpen(false); });
+    // Escape closes the menu and puts focus back on the button that opened it
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); } });
+    document.addEventListener('click', function (e) { if (isOpen() && !e.target.closest('.nav-bar')) setOpen(false); });
+    // growing the window past the menu breakpoint must not leave a stale "open" state behind
+    var wide = window.matchMedia('(min-width: 921px)');
+    var onWide = function () { if (wide.matches) setOpen(false); };
+    if (wide.addEventListener) wide.addEventListener('change', onWide); else wide.addListener(onWide);
     if (!('IntersectionObserver' in window)) return;
     var links = $$('#nav-links a');
     var io = new IntersectionObserver(function (en) {
@@ -65,7 +71,12 @@
   /* Reveal on scroll */
   function initReveal() {
     var items = $$('.reveal');
-    function show(el) { el.classList.add('in'); $$('[data-count]', el).forEach(countUp); }
+    function show(el) {
+      el.classList.add('in');
+      $$('[data-count]', el).forEach(countUp);
+      // the stagger delay is only for the entrance; clear it so later hover effects are not delayed
+      if (el.style.transitionDelay) setTimeout(function () { el.style.transitionDelay = ''; }, 1200);
+    }
     if (reduce || !('IntersectionObserver' in window)) { items.forEach(show); return; }
     var io = new IntersectionObserver(function (en) {
       en.forEach(function (e) { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
@@ -144,12 +155,29 @@
     var label = btn.textContent;
     btn.addEventListener('click', function () {
       var email = btn.getAttribute('data-email');
-      function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = label; }, 1800); }
+      var status = $('#copy-status');
+      function done() {
+        btn.textContent = 'Copied';
+        if (status) status.textContent = 'Email address copied';
+        setTimeout(function () { btn.textContent = label; if (status) status.textContent = ''; }, 1800);
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(done, function () { location.href = 'mailto:' + email; });
       else location.href = 'mailto:' + email;
     });
   }
 
+  /* Pause control for the moving list (it also stops on hover) */
+  function initMarquee() {
+    var btn = $('.marquee-toggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', on ? 'Play the moving list' : 'Pause the moving list');
+      btn.parentElement.classList.toggle('paused', on);
+    });
+  }
+
   var y = $('#year'); if (y) y.textContent = String(new Date().getFullYear());
-  initScroll(); initNav(); initReveal(); initFlows(); initCopy();
+  initScroll(); initNav(); initReveal(); initFlows(); initCopy(); initMarquee();
 })();
