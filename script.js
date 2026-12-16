@@ -179,33 +179,58 @@
     });
   }
 
-  /* Whiteboard or chalkboard. The choice is remembered; the switch wipes across from the button */
+  /* Colour themes. The choice is remembered; "auto" follows the device.
+     Switching wipes the new colours in from the palette button, and the
+     tab icon and browser bar repaint in the same palette. */
   function initTheme() {
-    var btn = $('#theme-btn'), root = document.documentElement, meta = $('meta[name="theme-color"]');
-    if (!btn) return;
-    function paint() {
-      var chalk = root.getAttribute('data-theme') === 'chalk';
-      btn.setAttribute('aria-pressed', String(chalk));
-      btn.title = chalk ? 'Switch to the whiteboard' : 'Switch to the chalkboard';
-      if (meta) meta.setAttribute('content', chalk ? '#1C3631' : '#F3F6F5');
+    var btn = $('#theme-btn'), pop = $('#theme-pop'), root = document.documentElement;
+    if (!btn || !pop) return;
+    var radios = $$('input[name="theme"]', pop), meta = $('meta[name="theme-color"]'), icon = $('link[rel="icon"]');
+    var dark = window.matchMedia('(prefers-color-scheme: dark)');
+    function saved() { try { var t = localStorage.getItem('theme'); return { chalk: 'dark', white: 'light' }[t] || t || 'auto'; } catch (e) { return 'auto'; } }
+    function resolve(choice) { return choice === 'auto' ? (dark.matches ? 'dark' : 'light') : choice; }
+    function tokens() {
+      var cs = getComputedStyle(root), g = function (n) { return cs.getPropertyValue(n).trim(); };
+      return { paper: g('--paper'), ink: g('--fixed-ink'), yellow: g('--yellow'), coral: g('--coral'), teal: g('--teal') };
     }
-    function apply(chalk) {
-      if (chalk) root.setAttribute('data-theme', 'chalk'); else root.removeAttribute('data-theme');
-      try { localStorage.setItem('theme', chalk ? 'chalk' : 'white'); } catch (e) {}
-      paint();
+    function repaint(choice) {
+      radios.forEach(function (r) { r.checked = r.value === choice; });
+      var c = tokens();
+      if (meta) meta.setAttribute('content', c.paper);
+      if (icon) {
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='" + c.yellow + "'/><path d='M7 20c4 0 4-8 9-8s5 8 9 8' fill='none' stroke='" + c.ink + "' stroke-width='3' stroke-linecap='round'/><circle cx='7' cy='20' r='2.6' fill='" + c.coral + "'/><circle cx='25' cy='20' r='2.6' fill='" + c.teal + "'/></svg>";
+        icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+      btn.setAttribute('aria-label', 'Change colour theme, now ' + (radios.filter(function (r) { return r.checked; })[0] || {}).value);
     }
-    btn.addEventListener('click', function () {
-      var chalk = root.getAttribute('data-theme') !== 'chalk';
-      if (!document.startViewTransition || reduce) { apply(chalk); return; }
+    function apply(choice) {
+      root.setAttribute('data-theme', resolve(choice));
+      try { localStorage.setItem('theme', choice); } catch (e) {}
+      repaint(choice);
+    }
+    function change(choice) {
+      if (resolve(choice) === root.getAttribute('data-theme')) { apply(choice); return; }
+      if (!document.startViewTransition || reduce) { apply(choice); return; }
       var r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       var end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      var vt = document.startViewTransition(function () { apply(chalk); });
+      root.classList.add('theming');
+      var vt = document.startViewTransition(function () { apply(choice); });
       vt.ready.then(function () {
         root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + end + 'px at ' + x + 'px ' + y + 'px)'] },
           { duration: 700, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::view-transition-new(root)' });
       }).catch(function () {});
-    });
-    paint();
+      vt.finished.then(function () { root.classList.remove('theming'); }, function () { root.classList.remove('theming'); });
+    }
+    radios.forEach(function (r) { r.addEventListener('change', function () { if (r.checked) change(r.value); }); });
+    $('.theme-form', pop).addEventListener('submit', function (e) { e.preventDefault(); });
+    var onSystem = function () { if (saved() === 'auto') apply('auto'); };
+    if (dark.addEventListener) dark.addEventListener('change', onSystem); else if (dark.addListener) dark.addListener(onSystem);
+    // without popover support, the button simply opens and closes the panel
+    if (!HTMLElement.prototype.hasOwnProperty('popover')) {
+      pop.hidden = true; pop.removeAttribute('popover'); pop.classList.add('no-popover');
+      btn.addEventListener('click', function () { pop.hidden = !pop.hidden; });
+    }
+    repaint(saved());
   }
 
   /* 1-minute summary. Buttons use invoker commands (command/commandfor), so supporting
