@@ -13,6 +13,8 @@
       ticking = false;
       var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
       if (bar && !cssBar) bar.style.setProperty('--p', max > 0 ? (h.scrollTop / max).toFixed(4) : 0);
+      // the sunrise world moves its sun and sky with the page; other worlds skip this work
+      if (!reduce && h.getAttribute('data-theme') === 'solar') h.style.setProperty('--scroll', max > 0 ? Math.min(1, h.scrollTop / max).toFixed(3) : 0);
       if (steps && !reduce) {
         var r = steps.getBoundingClientRect(), vh = window.innerHeight;
         var f = Math.max(0, Math.min(1, (vh * 0.65 - r.top) / r.height));
@@ -23,6 +25,7 @@
       }
     }
     window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener('themechange', update);
     update();
   }
 
@@ -207,9 +210,23 @@
       root.setAttribute('data-theme', resolve(choice));
       try { localStorage.setItem('theme', choice); } catch (e) {}
       repaint(choice);
+      window.dispatchEvent(new Event('themechange'));
+    }
+    // each world has its own typefaces: fetch them first so the wipe reveals the right letters
+    var FACE = { solar: '700 1em Fraunces', midnight: '700 1em "Space Grotesk"', blossom: '400 1em "DM Serif Display"' };
+    function fontsFor(name, go) {
+      var l = window.loadThemeFonts && window.loadThemeFonts(name), done = false;
+      function fin() { if (!done) { done = true; go(); } }
+      if (!l || !FACE[name] || !document.fonts || !document.fonts.load) { fin(); return; }
+      setTimeout(fin, 900);
+      var ask = function () { document.fonts.load(FACE[name]).then(fin, fin); };
+      if (l.sheet) ask(); else { l.addEventListener('load', ask); l.addEventListener('error', fin); }
     }
     function change(choice) {
       if (resolve(choice) === root.getAttribute('data-theme')) { apply(choice); return; }
+      fontsFor(resolve(choice), function () { wipe(choice); });
+    }
+    function wipe(choice) {
       if (!document.startViewTransition || reduce) { apply(choice); return; }
       var r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       var end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -230,6 +247,9 @@
       pop.hidden = true; pop.removeAttribute('popover'); pop.classList.add('no-popover');
       btn.addEventListener('click', function () { pop.hidden = !pop.hidden; });
     }
+    // warm the other typefaces while the picker is open, so choosing feels instant
+    pop.addEventListener('toggle', function (e) { if (e.newState === 'open') ['solar', 'midnight', 'blossom'].forEach(function (n) { if (window.loadThemeFonts) window.loadThemeFonts(n); }); });
+    btn.addEventListener('click', function () { ['solar', 'midnight', 'blossom'].forEach(function (n) { if (window.loadThemeFonts) window.loadThemeFonts(n); }); });
     repaint(saved());
   }
 
@@ -286,5 +306,97 @@
   }
 
   var y = $('#year'); if (y) y.textContent = String(new Date().getFullYear());
-  initScroll(); initNav(); initReveal(); initFlows(); initAsks(); initTheme(); initSummary(); initCopy(); initMarquee();
+
+  /* Moving graphics for each world, drawn on one light canvas:
+     chalk dust, sunrise motes, stars with shooting stars, falling petals.
+     Pauses when the tab is hidden, keeps counts low on phones, and is off for reduced motion. */
+  function initFx() {
+    var cv = $('#fx'), root = document.documentElement;
+    if (!cv || reduce || !cv.getContext) return;
+    var ctx = cv.getContext('2d'), W = 0, H = 0, parts = [], mode = '', col = {}, raf = 0, shoot = null, nextShoot = 0, small = false;
+    var rnd = function (a, b) { return a + Math.random() * (b - a); };
+    function size() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth; H = window.innerHeight; small = W < 700;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function colours() {
+      var cs = getComputedStyle(root), g = function (n) { return cs.getPropertyValue(n).trim() || '#fff'; };
+      col = { ink: g('--ink'), teal: g('--teal'), teal2: g('--teal-2'), coral: g('--coral'), yellow: g('--yellow'), lilac: g('--lilac') };
+    }
+    function make() {
+      var k = small ? 0.55 : 1, i, n;
+      parts = [];
+      if (mode === 'dark') for (n = Math.round(46 * k), i = 0; i < n; i++) parts.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(.6, 2), vy: rnd(.06, .26), ph: rnd(0, 6.3), a: rnd(.12, .42) });
+      else if (mode === 'solar') for (n = Math.round(40 * k), i = 0; i < n; i++) parts.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.2), vy: -rnd(.15, .5), ph: rnd(0, 6.3), c: Math.random() < .6 ? 'yellow' : 'coral' });
+      else if (mode === 'midnight') for (n = Math.round(150 * k), i = 0; i < n; i++) parts.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(.4, 1.5), z: rnd(.15, 1), ph: rnd(0, 6.3), sp: rnd(.4, 1.6) });
+      else if (mode === 'blossom') for (n = Math.round(24 * k), i = 0; i < n; i++) parts.push(petal(true));
+      shoot = null; nextShoot = performance.now() + 2500;
+    }
+    function petal(anywhere) {
+      return { x: rnd(0, W), y: anywhere ? rnd(-20, H) : rnd(-40, -10), s: rnd(5, 11), vy: rnd(.35, .9), vx: rnd(-.15, .3), ph: rnd(0, 6.3), rot: rnd(0, 6.3), vr: rnd(-.02, .02), c: ['coral', 'lilac', 'yellow', 'coral'][Math.floor(Math.random() * 4)] };
+    }
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      ctx.clearRect(0, 0, W, H);
+      var sy = window.pageYOffset || 0, i, p;
+      if (mode === 'dark') {
+        ctx.fillStyle = col.ink;
+        for (i = 0; i < parts.length; i++) {
+          p = parts[i]; p.y += p.vy; p.x += Math.sin(t / 2600 + p.ph) * .16;
+          if (p.y > H + 4) { p.y = -4; p.x = rnd(0, W); }
+          ctx.globalAlpha = p.a; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+        }
+      } else if (mode === 'solar') {
+        for (i = 0; i < parts.length; i++) {
+          p = parts[i]; p.y += p.vy; p.x += Math.sin(t / 1900 + p.ph) * .3;
+          if (p.y < -8) { p.y = H + 8; p.x = rnd(0, W); }
+          var tw = .45 + .45 * Math.sin(t / 700 + p.ph);
+          ctx.fillStyle = col[p.c];
+          ctx.globalAlpha = tw * .22; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.2, 0, 6.283); ctx.fill();
+          ctx.globalAlpha = tw; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+        }
+      } else if (mode === 'midnight') {
+        ctx.fillStyle = '#fff';
+        for (i = 0; i < parts.length; i++) {
+          p = parts[i];
+          var y = ((p.y - sy * p.z * .12) % H + H) % H;
+          ctx.globalAlpha = .35 + .65 * Math.abs(Math.sin(t / 1000 * p.sp + p.ph)) * p.z;
+          ctx.beginPath(); ctx.arc(p.x, y, p.r, 0, 6.283); ctx.fill();
+        }
+        if (!shoot && t > nextShoot) shoot = { x: rnd(W * .3, W), y: rnd(0, H * .4), l: 0 };
+        if (shoot) {
+          shoot.l += .022; shoot.x -= 9; shoot.y += 4.6;
+          var g = ctx.createLinearGradient(shoot.x, shoot.y, shoot.x + 130, shoot.y - 66);
+          g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.globalAlpha = Math.max(0, 1 - shoot.l); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(shoot.x, shoot.y); ctx.lineTo(shoot.x + 130, shoot.y - 66); ctx.stroke();
+          if (shoot.l >= 1) { shoot = null; nextShoot = t + rnd(4500, 9000); }
+        }
+      } else if (mode === 'blossom') {
+        for (i = 0; i < parts.length; i++) {
+          p = parts[i]; p.y += p.vy; p.x += p.vx + Math.sin(t / 1300 + p.ph) * .7; p.rot += p.vr;
+          if (p.y > H + 20 || p.x > W + 30 || p.x < -30) parts[i] = p = petal(false);
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot + Math.sin(t / 900 + p.ph) * .5); ctx.scale(1, .55 + .45 * Math.abs(Math.sin(t / 1100 + p.ph)));
+          ctx.globalAlpha = .8; ctx.fillStyle = col[p.c];
+          ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.bezierCurveTo(p.s * .9, -p.s * .6, p.s * .7, p.s * .7, 0, p.s); ctx.bezierCurveTo(-p.s * .7, p.s * .7, -p.s * .9, -p.s * .6, 0, -p.s); ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    function start() {
+      cancelAnimationFrame(raf); raf = 0;
+      mode = { dark: 'dark', solar: 'solar', midnight: 'midnight', blossom: 'blossom' }[root.getAttribute('data-theme')] || '';
+      ctx.clearRect(0, 0, W, H);
+      if (!mode || document.hidden) return;
+      colours(); make(); raf = requestAnimationFrame(frame);
+    }
+    size();
+    var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { size(); start(); }, 150); });
+    window.addEventListener('themechange', start);
+    document.addEventListener('visibilitychange', start);
+    start();
+  }
+
+  initScroll(); initNav(); initReveal(); initFlows(); initAsks(); initTheme(); initSummary(); initCopy(); initMarquee(); initFx();
 })();

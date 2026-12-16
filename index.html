@@ -34,10 +34,32 @@
     t = { chalk: 'dark', white: 'light' }[t] || t; /* names used by an earlier version */
     if (!/^(light|dark|solar|midnight|blossom)$/.test(t || '')) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     d.setAttribute('data-theme', t);
+    /* each theme has its own typefaces; only the one in use is fetched up front */
+    var F = {
+      solar: 'https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;0,800;1,600&display=swap',
+      midnight: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap',
+      blossom: 'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Nunito:wght@400;600;700&display=swap'
+    };
+    window.loadThemeFonts = function (name) {
+      var u = F[name], l = document.getElementById('f-' + name);
+      if (!u || l) return l;
+      l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'f-' + name; l.href = u; document.head.appendChild(l);
+      return l;
+    };
+    window.loadThemeFonts(t);
   })();
 </script>
 </head>
 <body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="sky" aria-hidden="true"></div>
+<div class="sunball" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter>
+    <symbol id="bl" viewBox="-20 -20 40 40"><g fill="currentColor"><ellipse cx="0" cy="-10" rx="6.5" ry="10"/><ellipse cx="0" cy="-10" rx="6.5" ry="10" transform="rotate(72)"/><ellipse cx="0" cy="-10" rx="6.5" ry="10" transform="rotate(144)"/><ellipse cx="0" cy="-10" rx="6.5" ry="10" transform="rotate(216)"/><ellipse cx="0" cy="-10" rx="6.5" ry="10" transform="rotate(288)"/></g><circle r="3.4" fill="#FFD54A"/></symbol>
+  </defs>
+</svg>
 <a class="skip" href="#bridge">Skip to content</a>
 <div class="progress" aria-hidden="true"></div>
 
@@ -79,9 +101,68 @@
 <main>
 <!-- HERO: the whiteboard -->
 <section id="hero" class="hero" aria-labelledby="h-name">
+  <div class="scene" aria-hidden="true">
+    <div class="sc sc-light">
+      <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin meet">
+        <g class="ln">
+          <path class="doodle a" pathLength="1" style="--d:.3s" transform="translate(120 190)" d="M0-26L7-8 26-8 11 3 17 22 0 11-17 22-11 3-26-8-7-8Z"/>
+          <path class="doodle b" pathLength="1" style="--d:.7s" transform="translate(1290 150)" d="M0 0c10-14 30-8 26 8s-30 20-42 0 16-44 52-34"/>
+          <path class="doodle" pathLength="1" style="--d:1s" transform="translate(64 520)" d="M0-26a18 18 0 0 1 10 33v8h-20v-8a18 18 0 0 1 10-33zM-8 22h16M-6 28h12"/>
+          <path class="doodle" pathLength="1" style="--d:1.2s" transform="translate(212 640)" d="M0-9v18M-9 0h18"/>
+          <path class="doodle" pathLength="1" style="--d:1.35s" transform="translate(1250 590)" d="M0-9v18M-9 0h18"/>
+          <path class="doodle b" pathLength="1" style="--d:1.5s" d="M1090 96q20-18 40 0t40 0 40 0 40 0"/>
+          <circle class="doodle a" pathLength="1" style="--d:1.7s" cx="720" cy="86" r="9"/>
+        </g>
+        <g class="plane"><path d="M0 14L52 0 22 34 17 18zM17 18L52 0" fill="none"/></g>
+      </svg>
+    </div>
+    <div class="sc sc-dark">
+      <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin meet">
+        <g class="ln" filter="url(#rough)">
+          <path class="doodle" pathLength="1" style="--d:.2s" transform="translate(110 170)" d="M0-26L7-8 26-8 11 3 17 22 0 11-17 22-11 3-26-8-7-8Z"/>
+          <path class="doodle" pathLength="1" style="--d:.6s" d="M60 590c90-40 170 40 250-10m-14-14l14 14-18 10"/>
+          <path class="doodle" pathLength="1" style="--d:1s" transform="translate(1296 600)" d="M0 0l16 18 38-48"/>
+          <path class="doodle" pathLength="1" style="--d:1.3s" transform="translate(1210 120)" d="M0 0h50v30h-50zM80 0h50v30h-50zM160 0h50v30h-50zM50 15h30M130 15h30"/>
+          <path class="doodle" pathLength="1" style="--d:1.7s" transform="translate(220 90)" d="M0 0l22 22M22 0L0 22M11-6v34M-6 11h34"/>
+          <path class="doodle" pathLength="1" style="--d:2s" d="M1100 700c30-16 60 16 90 0s60 16 90 0"/>
+        </g>
+        <text class="chalk-note" x="86" y="700">need ✓  map ✓  go-live ✓</text>
+      </svg>
+    </div>
+    <div class="sc sc-solar">
+      <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
+      <svg class="birds" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20q8-12 16 0q8-12 16 0M60 8q6-9 12 0q6-9 12 0"/></svg>
+      <svg class="hills" viewBox="0 0 1440 300" preserveAspectRatio="none">
+        <path class="h3" d="M0 140C180 70 340 70 520 130S860 190 1040 120 1320 70 1440 110V300H0Z"/>
+        <path class="h2" d="M0 190C220 120 380 140 560 180S900 230 1100 170 1360 130 1440 160V300H0Z"/>
+        <path class="h1" d="M0 240C200 200 420 210 640 235S1040 270 1240 230 1400 215 1440 225V300H0Z"/>
+      </svg>
+    </div>
+    <div class="sc sc-midnight">
+      <i class="au a1"></i><i class="au a2"></i><i class="au a3"></i>
+      <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMin meet">
+        <defs>
+          <radialGradient id="pl" cx="35%" cy="30%"><stop offset="0" stop-color="#FFE3F0"/><stop offset="1" stop-color="#C3B5FF"/></radialGradient>
+          <mask id="cres"><rect width="100" height="100" x="-50" y="-50" fill="#fff"/><circle cx="16" cy="-8" r="38" fill="#000"/></mask>
+        </defs>
+        <g class="moon" transform="translate(110 100)"><circle r="46" fill="#FFF1C9" mask="url(#cres)"/><circle r="64" fill="none" stroke="#FFF1C9" stroke-opacity=".12" stroke-width="18"/></g>
+        <g class="planet" transform="translate(1335 330)"><ellipse rx="86" ry="20" fill="none" stroke="#9AD2FF" stroke-opacity=".5" stroke-width="3" transform="rotate(-18)"/><circle r="38" fill="url(#pl)"/><path d="M-86 0a86 20 0 0 0 172 0" fill="none" stroke="#9AD2FF" stroke-opacity=".75" stroke-width="3" transform="rotate(-18)"/></g>
+        <g class="const" fill="none"><path class="doodle" pathLength="1" style="--d:.4s" d="M1090 110L1160 150 1230 100 1300 170 1370 130"/><g class="cdots"><circle cx="1090" cy="110" r="3.5"/><circle cx="1160" cy="150" r="3.5"/><circle cx="1230" cy="100" r="3.5"/><circle cx="1300" cy="170" r="3.5"/><circle cx="1370" cy="130" r="3.5"/></g></g>
+      </svg>
+    </div>
+    <div class="sc sc-blossom">
+      <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+      <svg class="branch br1" viewBox="0 0 380 260" aria-hidden="true"><path class="twig" d="M380 20C300 40 240 40 190 90S110 170 20 200"/><path class="twig" d="M260 52C250 100 270 130 250 170M150 118c-30-6-40 20-70 26"/>
+        <use href="#bl" x="226" y="60" width="44" height="44" class="fl f1"/><use href="#bl" x="150" y="96" width="36" height="36" class="fl f2"/><use href="#bl" x="236" y="150" width="34" height="34" class="fl f3"/><use href="#bl" x="60" y="140" width="40" height="40" class="fl f4"/><use href="#bl" x="320" y="8" width="30" height="30" class="fl f5"/></svg>
+      <svg class="branch br2" viewBox="0 0 380 260" aria-hidden="true"><path class="twig" d="M0 30C80 40 130 70 180 120S280 190 360 210"/><path class="twig" d="M120 82c10 40-10 60 10 100M240 168c30-14 50 4 80-8"/>
+        <use href="#bl" x="100" y="56" width="42" height="42" class="fl f1"/><use href="#bl" x="116" y="166" width="34" height="34" class="fl f2"/><use href="#bl" x="214" y="142" width="38" height="38" class="fl f3"/><use href="#bl" x="300" y="166" width="32" height="32" class="fl f4"/></svg>
+      <svg class="bf bf1" viewBox="0 0 44 34" aria-hidden="true"><g class="wing wl"><path d="M22 17C12 2 2 4 2 12s8 12 20 5z"/><path d="M22 17C10 20 6 30 14 31s8-8 8-14z"/></g><g class="wing wr"><path d="M22 17C32 2 42 4 42 12s-8 12-20 5z"/><path d="M22 17C34 20 38 30 30 31s-8-8-8-14z"/></g></svg>
+      <svg class="bf bf2" viewBox="0 0 44 34" aria-hidden="true"><g class="wing wl"><path d="M22 17C12 2 2 4 2 12s8 12 20 5z"/><path d="M22 17C10 20 6 30 14 31s8-8 8-14z"/></g><g class="wing wr"><path d="M22 17C32 2 42 4 42 12s-8 12-20 5z"/><path d="M22 17C34 20 38 30 30 31s-8-8-8-14z"/></g></svg>
+    </div>
+  </div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="hello"><svg class="wave" viewBox="0 0 36 36" aria-hidden="true"><path d="M12 30c-4-3-7-9-6-12s3-2 4 0l2 3-4-11c-1-2 1-4 3-3l4 9-2-8c0-2 2-3 3-1l3 9-1-6c0-2 2-2 3 0l2 8c1-3 3-3 3-1 0 6-2 12-6 14-3 1-6 1-8-1z"/></svg>Hi, I'm</p>
+      <p class="hello"><svg class="wave" viewBox="0 0 36 36" aria-hidden="true"><path d="M12 30c-4-3-7-9-6-12s3-2 4 0l2 3-4-11c-1-2 1-4 3-3l4 9-2-8c0-2 2-3 3-1l3 9-1-6c0-2 2-2 3 0l2 8c1-3 3-3 3-1 0 6-2 12-6 14-3 1-6 1-8-1z"/></svg><span class="t-light">Hi, I'm</span><span class="t-dark">Class is in session. I'm</span><span class="t-solar">Good morning, I'm</span><span class="t-midnight">Hello, universe. I'm</span><span class="t-blossom">Lovely to meet you, I'm</span></p>
       <h1 id="h-name">Bubesh R</h1>
       <p class="role">SAP Business One functional consultant and business analyst</p>
       <p class="lede">I sit between the client and the tech team. I listen to how a business really works, map it, write it down clearly, and make sure what gets built in <strong>SAP Business One</strong> is what people actually need.</p>
@@ -122,7 +203,8 @@
         <path class="sk-loop" d="M269 80 C269 112 157 112 157 82"/>
         <text class="sk-note" x="170" y="116">gap? fix &amp; retest</text>
       </svg>
-      <p class="scribble" aria-hidden="true">from idea to go-live</p>
+      <svg class="orbits" viewBox="0 0 400 400" aria-hidden="true"><ellipse class="o1" cx="200" cy="200" rx="190" ry="70"/><ellipse class="o2" cx="200" cy="200" rx="170" ry="52"/><g class="sat s1"><circle r="7"><animateMotion dur="14s" repeatCount="indefinite" path="M10 200a190 70 0 1 0 380 0a190 70 0 1 0-380 0"/></circle></g><g class="sat s2"><circle r="5"><animateMotion dur="9s" repeatCount="indefinite" path="M30 200a170 52 0 1 1 340 0a170 52 0 1 1-340 0"/></circle></g></svg>
+      <p class="scribble" aria-hidden="true"><span class="t-light">from idea to go-live</span><span class="t-dark">need → map → go-live ✓</span><span class="t-solar">sunrise to go-live</span><span class="t-midnight">launch to go-live</span><span class="t-blossom">seed to go-live</span></p>
     </div>
   </div>
 
@@ -436,7 +518,7 @@
       <p class="links"><a href="https://www.linkedin.com/in/bubesh-r-71682018a" rel="noopener">LinkedIn</a><a href="assets/Bubesh_R_Resume.pdf" download>Resume (PDF)</a></p>
     </div>
     <div class="contact-note" aria-hidden="true">
-      <div class="sticky s-yellow big">Let's map your next SAP B1 project together.</div>
+      <div class="sticky s-yellow big"><span class="t-light">Let's map your next SAP B1 project together.</span><span class="t-dark">Let's put your next SAP B1 project on the board.</span><span class="t-solar">Let's bring your SAP B1 project into the light.</span><span class="t-midnight">Let's launch your next SAP B1 project together.</span><span class="t-blossom">Let's grow your next SAP B1 project together.</span></div>
     </div>
   </div>
 </section>
@@ -472,7 +554,7 @@
 </dialog>
 
 <footer class="wrap foot">
-  <p>&copy; <span id="year">2026</span> Bubesh R. Chennai, India.</p>
+  <p>&copy; <span id="year">2026</span> Bubesh R. Chennai, India. <span class="t-dark">Chalk dust brushed off.</span><span class="t-solar">Made between sunrise and sunset.</span><span class="t-midnight">Written under the stars.</span><span class="t-blossom">Grown with care.</span></p>
   <a href="#hero">Back to top</a>
 </footer>
 <script src="script.js"></script>

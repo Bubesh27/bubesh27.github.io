@@ -22,20 +22,34 @@ Each one has a fallback, so older browsers still get a working page.
 | Invoker commands (`command`, `commandfor`) and `closedby` | open and close the summary dialog without JavaScript | script.js adds the same behaviour |
 | `<dialog>`, `@starting-style`, `:has()` | summary pop-up, its entrance, print only the summary | plain dialog |
 | `text-wrap: balance / pretty` | even headline and paragraph wrapping | normal wrapping |
+| Native CSS nesting | one block per theme world | the page keeps its themed colours without the extra layout |
+| `offset-path`, `mask`, `font-size-adjust` | butterflies, flower icons, handwriting sizes | butterflies sit still; icons and sizes fall back to defaults |
 
-## Colour themes
+## Themes are worlds
 
-Five themes, plus **Auto**, which follows the visitor's device (light or dark). The choice is remembered.
+Five themes, plus **Auto**, which follows the visitor's device (light or dark). The choice is remembered. Each theme is its own place, not just its own colours:
 
-| Theme | Feel |
-|---|---|
-| Light | whiteboard, teal and coral (default) |
-| Dark | chalkboard after hours |
-| Solar | sunrise amber and burnt orange |
-| Midnight | deep navy, sky blue and pink |
-| Blossom | soft pink, berry and peach |
+| Theme | World | Type | Shapes and layout | Graphics and motion |
+|---|---|---|---|---|
+| Light | Whiteboard | Bricolage Grotesque | hard offset shadows, two-column hero | doodles draw themselves, a paper plane crosses the hero, highlighter swipes under headings |
+| Dark | Chalkboard in a wooden frame | Caveat | dashed chalk borders with hand-drawn wobbly corners, hero and headings centred | chalk dust, headings are written on, chalk underlines, chalk doodles |
+| Solar | Sunrise | Fraunces | pill buttons and nav, soft warm shadows, arched photo board, wave dividers | a sun that climbs and sets as you scroll, a sky that shifts dawn to dusk, clouds, birds, hills, rising sparks, shimmering name |
+| Midnight | Night sky | Space Grotesk | glass cards with gradient borders, nav as a bottom dock, hero mirrored | starfield with parallax and shooting stars, aurora, moon, ringed planet, constellation, orbit rings with satellites, glowing headings |
+| Blossom | Paper garden | DM Serif Display and Nunito | stitched dashed borders, washi-tape corners, pebble-shaped board, centred timeline for the process, two-column skills | falling petals, swaying blossom branches, butterflies flying on a path, drifting blobs, flowers bloom on headings, cards wiggle on hover |
 
-Every colour on the page, including notes, buttons, diagrams, shadows, the reading bar, the browser bar and the tab icon, comes from the theme tokens at the top of `style.css`. To add a theme, copy one `[data-theme="..."]` block, change the values, and add a matching option to the picker in `index.html`. Reduced-motion users get no wipes, walks or moving strip.
+Some words change too: each world has its own greeting, captions and sign-off. The facts never change.
+
+How it is built:
+
+- Colours, border style, corner roundness, shadow style and typeface are tokens at the top of `style.css`. A theme sets them, and most of the page follows.
+- Layout and graphics live in one nested block per theme near the end of `style.css`. Hero scenery is one `<div class="sc sc-NAME">` per theme in `index.html`, and only the active one is shown.
+- `initFx` in `script.js` draws the moving particles on one canvas: chalk dust, sparks, stars, petals. It pauses when the tab is hidden and uses fewer particles on phones.
+- A theme's typefaces load only when it is picked (or when the picker opens), so the first visit downloads just the active theme's fonts.
+- Flavour copy is `<span class="t-light|t-dark|t-solar|t-midnight|t-blossom">`; only the active theme's span shows.
+
+To add a theme: copy a `[data-theme="..."]` token block, add a nested world block and a scenery layer, and add an option to the picker.
+
+Reduced-motion visitors get the final, still version of every world: no canvas, no drawing, flying, drifting or wipes. Without JavaScript the page shows the Light world with everything drawn.
 
 ## Deploy
 
