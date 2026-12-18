@@ -6,6 +6,7 @@ Static portfolio site: plain HTML, CSS and JavaScript, no build step and no depe
 
 - `index.html`: all content
 - `style.css`: design, colour themes and layout
+- `tools.js`: the four workbench tools (see below)
 - `script.js`: menu, theme picker, scroll reveals, process tracker, SAP flow walkthrough, "Ask me like a client" picker, 1-minute summary, copy-email
 - `assets/`: resume PDF, `photo.jpg` (hero portrait, 600 × 680) and `og.png` (link preview image, 1200 × 630)
 
@@ -50,6 +51,19 @@ How it is built:
 To add a theme: copy a `[data-theme="..."]` token block, add a nested world block and a scenery layer, and add an option to the picker.
 
 Reduced-motion visitors get the final, still version of every world: no canvas, no drawing, flying, drifting or wipes. Without JavaScript the page shows the Light world with everything drawn.
+
+## Workbench tools
+
+Four working prototypes open from the cards in the Workbench section. They run entirely in the browser: nothing pasted or uploaded is sent anywhere. They are rule-based, not an AI model, and are written generically so they suit any company. Each one's settings are plain data at the top of `tools.js`.
+
+| Tool | What it does | Where to adapt it |
+|---|---|---|
+| DTW template checker | Checks a pasted or uploaded CSV before import: missing or misspelt headings, empty required values, wrong numbers, dates and emails, too-long values, bad codes and duplicates. Gives a plain fix for each and a downloadable list. | `TEMPLATES` (columns, types, limits), or pick "Custom" and type your own columns |
+| Notes to FDD | Turns workshop notes into user stories, acceptance criteria, rules, a process flow, test scenarios and open questions, with a standard / configuration / development hint for each need. Copy or download as Markdown. | `ROLES`, `FIT_HINTS` |
+| Ask SAP B1 in plain English | Turns a question into a read-only SQL query (SQL Server or HANA) and explains each clause. Covers customers, vendors, items, invoices, orders, deliveries and payments, with dates, amounts and names. | `ENTITIES`, `ENT_WORDS`, `DIALECTS` |
+| End-user help assistant | Answers "How do I...?" from how-to notes, says so when it does not know, and accepts a company's own training notes pasted in the page. | `KB` |
+
+When a question or note is not understood, each tool says so instead of guessing. Tests: `tests/bubesh-v4.mjs`.
 
 ## Deploy
 
